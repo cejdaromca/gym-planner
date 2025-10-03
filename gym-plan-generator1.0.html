@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Gym Plan Generator - Local</title>
+  <style>
+    :root{--accent:#1f6feb;--muted:#6b7280;--bg:#f7fafc}
+    *{box-sizing:border-box}
+    body{font-family:Inter,Segoe UI,Arial,sans-serif;background:var(--bg);margin:0;color:#0f1724}
+    .container{max-width:1100px;margin:28px auto;padding:20px}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+    h1{font-size:20px;margin:0}
+    nav a{margin-left:12px;color:var(--accent);text-decoration:none}
+    .card{background:white;border-radius:10px;padding:16px;box-shadow:0 6px 20px rgba(15,23,36,0.06);margin-bottom:12px}
+    label{display:block;margin:8px 0 4px;font-weight:600}
+    input[type=text],input[type=password],select,textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #e6edf3}
+    .row{display:flex;gap:12px}
+    .col{flex:1}
+    .btn{background:var(--accent);color:white;padding:8px 12px;border-radius:8px;border:0;cursor:pointer}
+    .muted{color:var(--muted);} 
+    .parts{display:flex;flex-wrap:wrap;gap:8px}
+    .part{padding:8px 10px;border-radius:8px;border:1px solid #e6edf3;background:#fff}
+    .part input{margin-right:6px}
+    .exercise{border-left:3px solid #eef2ff;padding:12px;margin:10px 0;border-radius:6px;background:#fff}
+    .small{font-size:13px;color:var(--muted)}
+    .topbar{display:flex;align-items:center;gap:12px}
+    .plan-list{list-style:none;padding:0;margin:0}
+    .plan-list li{padding:8px;border-bottom:1px solid #f1f5f9}
+    .flex{display:flex;gap:8px;align-items:center}
+    .chip{padding:6px 8px;border-radius:999px;border:1px solid #e6edf3}
+    textarea{min-height:80px}
+    .left{flex:1}
+    .right{width:320px}
+    footer{margin-top:18px;text-align:center;color:var(--muted)}
+    @media(max-width:900px){.row{flex-direction:column}.right{width:100%}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Gym Plan Generator (local)</h1>
+        <div class="small muted">Testovací verze - otevři v Live Serveru ve Visual Studio Code</div>
+      </div>
+      <div class="topbar">
+        <div id="currentUser" class="muted small">Not signed in</div>
+        <nav id="mainNav" style="display:none">
+          <a href="#" data-view="library">Klasické cviky</a>
+          <a href="#" data-view="generator">Generator</a>
+          <a href="#" data-view="myplans">Moje plány</a>
+        </nav>
+        <button id="logoutBtn" class="btn" style="display:none">Odhlásit</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- AUTH / REGISTER -->
+      <section id="auth" class="card">
+        <div id="registerBox">
+          <h3>Registrace</h3>
+          <div class="row">
+            <div class="col">
+              <label>Uživatelské jméno</label>
+              <input id="regUser" type="text" placeholder="nick" />
+            </div>
+            <div class="col">
+              <label>Heslo</label>
+              <input id="regPass" type="password" placeholder="heslo" />
+            </div>
+          </div>
+          <label>Preferované váhy / přepočty (volitelné)</label>
+          <input id="regPreset" type="text" placeholder="bench:20, deadlift:60 (kg)" />
+          <div style="margin-top:10px"><button id="registerBtn" class="btn">Registrovat</button>
+          <button id="showLogin" style="margin-left:8px" class="chip">Mám účet</button></div>
+        </div>
+
+        <div id="loginBox" style="display:none;margin-top:16px">
+          <h3>Přihlášení</h3>
+          <div class="row">
+            <div class="col"><input id="logUser" type="text" placeholder="nick" /></div>
+            <div class="col"><input id="logPass" type="password" placeholder="heslo" /></div>
+          </div>
+          <div style="margin-top:10px"><button id="loginBtn" class="btn">Přihlásit</button>
+          <button id="showReg" style="margin-left:8px" class="chip">Registrovat</button></div>
+        </div>
+      </section>
+
+      <section id="appArea" style="display:none">
+        <div class="row">
+          <div class="left">
+            <div class="card" id="generator">
+              <h3>Generator tréninku</h3>
+              <label>Jméno plánu</label>
+              <input id="planName" type="text" value="Můj plán" />
+
+              <label>Vyber partie (označ víc najednou)</label>
+              <div class="parts" id="partsList"></div>
+
+              <label>Délka tréninku</label>
+              <select id="duration">
+                <option value="45">45 min</option>
+                <option value="60">60 min</option>
+                <option value="90">90 min</option>
+              </select>
+
+              <label>Zařadit rozcvičku a protažení</label>
+              <div><label><input type="checkbox" id="inclWarm" checked /> Rozcvička</label> <label style="margin-left:12px"><input type="checkbox" id="inclStretch" checked /> Protažení</label></div>
+
+              <div style="margin-top:10px"><button id="genBtn" class="btn">Vytvořit plán</button>
+              <button id="savePlanBtn" class="chip" style="margin-left:8px">Uložit plán</button></div>
+            </div>
+
+            <div class="card" id="resultArea" style="display:none">
+              <h3 id="resultTitle">Vygenerovaný plán</h3>
+              <div id="planOutput"></div>
+            </div>
+
+            <div class="card">
+              <h3>Vytvořit vlastní cvik</h3>
+              <label>Název</label>
+              <input id="customName" type="text" placeholder="Přitahy na hrazdě" />
+              <label>Partie</label>
+              <select id="customPart">
+                <option value="back">Záda</option>
+                <option value="legs">Nohy</option>
+                <option value="chest">Hrudník</option>
+                <option value="shoulders">Ramená</option>
+                <option value="arms">Paže</option>
+                <option value="abs">Břicho</option>
+              </select>
+              <label>Popis / technika</label>
+              <textarea id="customDesc" placeholder="Jak se provádí: ..."></textarea>
+              <div style="margin-top:10px"><button id="addCustomBtn" class="btn">Přidat cvik</button></div>
+            </div>
+
+          </div>
+
+          <aside class="right">
+            <div class="card">
+              <h3>Profil a záznamy</h3>
+              <div id="profileInfo" class="small muted">-</div>
+              <label>Zadej svá PR (např. bench)</label>
+              <input id="prName" placeholder="bench" />
+              <input id="prValue" placeholder="váha v kg" style="margin-top:6px" />
+              <div style="margin-top:8px"><button id="addPrBtn" class="btn">Uložit PR</button></div>
+              <h4 style="margin-top:12px">Uložené PR</h4>
+              <ul id="prList" class="plan-list"></ul>
+            </div>
+
+            <div class="card">
+              <h3>Moje plány</h3>
+              <ul id="myPlans" class="plan-list"></ul>
+            </div>
+
+            <div class="card">
+              <h3>Rychlý návod</h3>
+              <div class="small">Stránka ukládá vše lokálně v prohlížeči. Při testování v Live Serveru pracuje vše offline.</div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section id="library" class="card" style="display:none">
+        <h3>Knihovna cviků (detaily techniky)</h3>
+        <div id="libraryContent"></div>
+      </section>
+
+    </main>
+
+    <footer class="small muted">Vyrobeno pro testování - žádné obrázky, vše ukládáno lokálně</footer>
+  </div>
+
+  <script>
+    /***** Database of exercises *****/
+    const EXDB = {
+      warmup: [
+        {name:'Lehký běh 5–10 min',equipment:'běžecký pás',desc:'Zvýšení tepové frekvence a průtoku krve před tréninkem.',steps:['2–3 min chůze','5–8 min lehký běh nebo rychlá chůze','postupné zvyšování tempa'],cues:['držte vzpřímené tělo','ramena uvolněná'],recommended:'5-10 min'},
+        {name:'Dynamické protažení celého těla',equipment:'žádné',desc:'Aktivace svalů a mobilizace kloubů.',steps:['Kroužení ramen 10×','Výpady vpřed s rotací trupu 8–10/strana','Kopání kolen k hrudi 10×'],cues:['kontrolované tempo','nehrbit se'],recommended:'5–8 min'},
+        {name:'Band pull-aparts',equipment:'guma',desc:'Aktivace zadní části ramen a lopatek.',steps:['Drž gumu před hrudníkem','Roztahuj ruce do stran až na úroveň ramen','Plynulý návrat'],cues:['stahuj lopatky dozadu','neprohýbej spodní část zad'],recommended:'2–3×12-20'},
+      ],
+      stretch: [
+        {name:'Hamstring stretch',equipment:'žádné',desc:'Statické protažení zadní strany stehna.',steps:['Sedněte si, natáhněte jednu nohu','Předklon k natažené noze 20–30 s','opakujte na druhou nohu'],cues:['hluboké dýchání','nepřetahovat bolest'],recommended:'20–30 s'},
+        {name:'Kvadriceps stretch',equipment:'žádné',desc:'Protažení přední části stehna.',steps:['Postavte se oporou','Uchopte kotník a přitahujte patu k hýždím','držte 20–30 s'],cues:['koleno blízko k druhému kolenu','pánev neutrální'],recommended:'20–30 s'},
+        {name:'Protažení prsních svalů u stěny',equipment:'stěna',desc:'Otevření hrudníku, zlepšení držení.',steps:['Opřete ruku o stěnu','Pomalu otáčejte trup pryč od ruky','držte 20 s'],cues:['netlačit ramenem k uchu'],recommended:'20 s'},
+      ],
+      chest: [
+        {name:'Bench press s velkou činkou',equipment:'velká činka, lavice',desc:'Základní cvik pro rozvoj síly a objemu hrudníku.',steps:['Lehněte na lavici, chodidla pevně na zemi','Uchopte osu na šířku ramen','Spusťte činku k hrudi pod kontrolou a vytlačte zpět'],cues:['drž neutrální páteř','táhni lopatky k sobě','výdech při tlačení'],recommended:'4×4-8'},
+        {name:'Incline bench press (nakloněná lavice)',equipment:'velká činka nebo jednoručky',desc:'Zaměřeno na horní část prsních svalů.',steps:['Nastav naklonění 30–45°','Stejná technika jako u benchpressu','Tlač kontrolovaně vzhůru'],cues:['neprohýbej bedra','nevystrkuj lokty příliš ven'],recommended:'3×6-10'},
+        {name:'Dumbbell flyes',equipment:'jednoručky, lavice',desc:'Izolační cvik pro roztahování prsních svalů.',steps:['Leh na lavici, jednoručky nad hrudí','Mírný ohyb v loktech, roztahuj paže do stran','Vrať kontorlovaně zpět nad hrudník'],cues:['nehrbit se','nepoužívat příliš těžké váhy'],recommended:'3×8-15'},
+        {name:'Push-up (kliky)',equipment:'žádné',desc:'Funkční cvik pro hrudník, ramena a triceps.',steps:['Ruce pod rameny, tělo v jedné linii','Sniž trup k zemi do plné kontroly','Vytlač zpět do výchozí pozice'],cues:['drž tělo rovně','nevychyluj boky'],recommended:'3×8-20'},
+        {name:'Decline bench press',equipment:'lavice, činka',desc:'Zaměření na spodní část prsních svalů.',steps:['Nastav decline lavici','Stejná technika jako bench','Kontrolované pohyby'],cues:['neodrážej se nohama','drž pevný základ'],recommended:'3×6-10'},
+        {name:'Cable crossover',equipment:'kladky',desc:'Izolace prsou s důrazem na kontrakci.',steps:['Stůj uprostřed kladek','S lehkým předklonem přitahuj madla před tělo','Stiskni prsa v koncové pozici'],cues:['krátké pauzy v kontrakci','neházej lopatkami'],recommended:'3×10-15'},
+        {name:'Dips na bradlech (s předklonem)',equipment:'dip stojan',desc:'Výborné pro spodní prsa při mírném předklonu.',steps:['Uchop dipy, vysuň trup lehce vpřed','Sniž se do hloubky podle mobility','Vytlač zpět'],cues:['nerozepínej lokty na stranu příliš','drž trup nakloněný'],recommended:'3×6-12'},
+        {name:'Single-arm dumbbell press',equipment:'jednoručky, lavice',desc:'Práce na asymetrii a stabilitě.',steps:['Leh na lavici, press jednou rukou','Kontrolované vedení, druhá ruka u boku','Vytlač nad hrudník'],cues:['stabilizuj trup','nekroutit tělem'],recommended:'3×6-10/strana'},
+        {name:'Chest press machine',equipment:'stroj',desc:'Bezpečná alternativa pro kontrolované zatížení.',steps:['Nastav sedátko a madla','Plynulý tlak vpřed','Kontrolovaný návrat'],cues:['přizpůsob sedátko správné výšce','neblokuj lokty v horní fázi'],recommended:'3×8-12'},
+        {name:'Incline dumbbell flyes',equipment:'jednoručky, nakloněná lavice',desc:'Izolace horní části hrudníku.',steps:['Leh na nakloněné lavici','Rozpažte s lehkým ohybem v loktech','Plynule vraťte'],cues:['cítit protažení','nehodit váhu loktem'],recommended:'3×8-12'},
+        {name:'Svend press (plná komprese)',equipment:'malá činka nebo kotouč',desc:'Tlaková izometrie pro vnitřní část prsou.',steps:['Drž kotouč před hrudí oběma rukama','Stiskni silně a tlač vpřed','Pomalu vrať zpět'],cues:['stisk udržet celou sérii','kontrolované dýchání'],recommended:'3×12-20'},
+        {name:'Pec deck (butterfly)',equipment:'stroj',desc:'Izolace s pevnou dráhou pro bezpečné procítění.',steps:['Nastav opěrky','Svlač madla k sobě až do kontaktu','Pomalý návrat'],cues:['drž lokty lehce pokrčené','koncentruj se na stisk'],recommended:'3×10-15'},
+        {name:'Incline cable fly',equipment:'kladky, nakloněná věž',desc:'Kontinuální napětí na horní prsní části.',steps:['Nastav kladky níže','Proveď rozpažení pod úhlem','Stiskni v horní poloze'],cues:['udržuj konstantní napětí','nepřebírat trhání'],recommended:'3×10-15'},
+        {name:'Push-up s úzkým postavením rukou',equipment:'žádné',desc:'Zaměřeno více na vnitřní a spodní část prsou a na triceps.',steps:['Ruce těsně u sebe','Sniž hrudník a tlač zpět','Kontroluj osu těla'],cues:['nepropadat boky','dýchej pravidelně'],recommended:'3×8-15'},
+        {name:'Isometric chest squeeze (s balónkem)',equipment:'malý míč',desc:'Izometrická práce a aktivace prsních svalů.',steps:['Stlač míč mezi dlaněmi před hrudí','Udrž tlak 10–20 s','opakuj 3×'],cues:['vnímej kontrakci','nepřepínat ramena'],recommended:'3×10-20s'}
+      ],
+      back: [
+        {name:'Deadlift (mrtvý tah)',equipment:'velká činka',desc:'Komplexní sílový cvik na záda, hýždě a hamstringy.',steps:['Stůj nad osou, chodidla na šířku boků','Grip pevně, zvedej osu především silou nohou a hýždí','Zajisti výchozí pozici a spouštěj kontrolovaně'],cues:['drž neutrální páteř','tlač lopatky dolů a dozadu','výdech při topu'],recommended:'3–5×3-6'},
+        {name:'Pull-up (přítahy na hrazdě)',equipment:'hrazda',desc:'Základní cvik pro šířku zad a sílu horní části těla.',steps:['Úchop širší než ramena','Přitahuj hrudník k hrazdě','Kontrolovaný návrat'],cues:['nestřídej ramena','plné roztažení v dolní poloze'],recommended:'3×5-12'},
+        {name:'Barbell row (přítahy v předklonu)',equipment:'velká činka',desc:'Stavba tloušťky zad a síly střední části zad.',steps:['Nakloň trup, drž neutrální páteř','Přitahuj osu k břišní oblasti','Spusť pod kontrolou'],cues:['stahuj lopatky','nehrb se'],recommended:'3×6-10'},
+        {name:'One-arm dumbbell row',equipment:'jednoručka, lavice',desc:'Asymetrická práce na šířku a tloušťku zad.',steps:['Opora jednou rukou na lavici','Přitáhni jednoručku k boku','Kontrolovaný návrat'],cues:['neotáčej trupem','drž kyčel pevně'],recommended:'3×8-12/strana'},
+        {name:'Lat pulldown',equipment:'kladka',desc:'Alternativa pro rozvoj šířky zad.',steps:['Sedni, uchop hrazdu širší šířkou','Táhni k hrudní kosti','Kontrolovaný návrat'],cues:['nehoď se dozadu','stáhni lopatky'],recommended:'3×8-12'},
+        {name:'Seated cable row',equipment:'kladka',desc:'Práce na střední části zad a kontrakci.',steps:['Sedni, nohy na opěrkách','Tah k trupu s pistolkovým úchytem','Pomalý návrat'],cues:['drž hrudník vzpřímený','stahuj lopatky'],recommended:'3×8-12'},
+        {name:'Face pulls',equipment:'lana na kladce',desc:'Aktivace zadní části ramen a horních zad.',steps:['Stůj u kladky, táhni lano k obličeji','Lokty vysoko, stahuj lopatky','Kontrolovaný návrat'],cues:['drž zápěstí neutrálně','zaměř se na lopatky'],recommended:'3×12-20'},
+        {name:'T-bar row',equipment:'t-bar',desc:'Silový tah pro tloušťku zad.',steps:['Nastup na stojánek','Tah k hrudi/svalu trupu','Spusť pod kontrolou'],cues:['stabilizuj trup','nezakláněj se'],recommended:'3×6-10'},
+        {name:'Hyperextensions (zadní strana)',equipment:'řízení',desc:'Posílení dolní části zad a hýždí.',steps:['Opora v římse, tělo v rovině','S nádechem spouštěj dolů','S výdechem zvedni do základní pozice'],cues:['neprohýbej krk','kontrolované pohyby'],recommended:'3×10-15'},
+        {name:'Inverted row',equipment:'hrazda nízko',desc:'Funkční tah tělem, dobré pro začátečníky.',steps:['Leh pod osou, uchop širší','Přitahuj hrudník k tyči','Kontrolovaný návrat'],cues:['drž tělo rovně','neprohýbej boky'],recommended:'3×8-15'},
+        {name:'Straight-arm pulldown',equipment:'kladka',desc:'Izolace spodní části latissimus.',steps:['Stůj u kladky, ruce natažené','Tah dolů s pevným trupem','Kontrolovaný návrat'],cues:['neohýbej lokty příliš','cítit práci dolních zad'],recommended:'3×10-15'},
+        {name:'Meadow row',equipment:'jednoručka, speciální úchyt',desc:'Silný jednostranný tah pro hustotu zad.',steps:['Stoupni bokem k ose','Přitahuj strong k boku','Kontrolovaný návrat'],cues:['drž trup zpevněný','necouvat bokem'],recommended:'3×6-10/strana'},
+        {name:'Chest-supported dumbbell row',equipment:'lavice, jednoručky',desc:'Bezpečný tah s podporou hrudníku, vhodný pro izolaci.',steps:['Leh na nakloněnou lavici','Přitahuj jednoručky k tělu','Spouštěj pomalu'],cues:['neprohýbej záda','stahuj lopatky'],recommended:'3×8-12'},
+        {name:'Pull-over s jednoručkou',equipment:'jednoručka, lavice',desc:'Pracuje latissimus a hrudník – rozšiřuje hrudní koš.',steps:['Leh na lavici, drž jednoručku oběma rukama','Spouštěj za hlavu v kontrolovaném rozsahu','Vrať nad hrudník'],cues:['drž lehký loket','nepropadat v bedrech'],recommended:'3×8-12'},
+        {name:'Renegade row',equipment:'jednoručky',desc:'Kombinace tahu a stabilizace trupu.',steps:['V plankové pozici s jednoručkami','Střídaně přitahuj jednoručku k boku','Udrž trup pevný'],cues:['nekroutit tělem','zapoj střed těla'],recommended:'3×6-10/strana'}
+      ],
+      shoulders: [
+        {name:'Overhead press (stoj)',equipment:'velká činka',desc:'Hlavní tlakový cvik pro ramena a triceps.',steps:['Postav se pevně, osa v přední linii','Tlač osu přímo nad hlavu','Spusť pod kontrolou'],cues:['neprohýbej spodní záda','zapoj jádro'],recommended:'4×4-8'},
+        {name:'Seated dumbbell press',equipment:'jednoručky, lavice',desc:'Variant pro stabilitu a menší zapojení nohou.',steps:['Sedni zády opřený','Press jednoruček nad hlavu','Kontrolovaný návrat'],cues:['drž lokty pod kontrolou','nevytlačuj hlavu vpřed'],recommended:'3×6-10'},
+        {name:'Lateral raises',equipment:'jednoručky',desc:'Izolace boční hlavy deltového svalu.',steps:['Stůj, lehké pokrčení v loktech','Zvedej paže do T do úrovně ramen','Kontrolovaný návrat'],cues:['nechej lokty vést pohyb','nepoužívej švih'],recommended:'3×10-15'},
+        {name:'Front raises',equipment:'jednoručky',desc:'Cílí na přední hlavu delty.',steps:['Stůj, zvedej jednoručku před sebe','Kolem úrovně ramen s mírným ohybem v lokti','Spusť pomalu'],cues:['nepřetěžuj záda','drží rovinu pohybu'],recommended:'3×8-12'},
+        {name:'Rear delt fly',equipment:'jednoručky nebo pec deck',desc:'Zaměřeno na zadní část ramen a horní část zad.',steps:['Předklon, paže mírně pokrčené','Roztahuj paže do stran','Kontrolovaný návrat'],cues:['stahuj lopatky','nepoužívej příliš těžké váhy'],recommended:'3×10-15'},
+        {name:'Arnold press',equipment:'jednoručky',desc:'Kombinace rotace a tlaku pro celou deltovou hlavu.',steps:['Start s dlaněmi k tělu','Rotuj při zvedání do dlaní vpřed','Spusť otočením zpět'],cues:['pomalé a kontrolované','neodtlačuj trupem'],recommended:'3×8-12'},
+        {name:'Upright row',equipment:'velká činka nebo EZ',desc:'Tah s důrazem na trapézy a přední delty.',steps:['Úchop na šířku ramen','Tah k bradě lokty vzhůru','Kontrolovaný návrat'],cues:['nezdvíhej příliš vysoko','nevytrhávej zápěstí'],recommended:'3×8-12'},
+        {name:'Face pulls',equipment:'kladka',desc:'Pro zdraví ramen a zadní delt.',steps:['Tah k obličeji s lanem','Lokty vysoko','Pomalý návrat'],cues:['stahuj lopatky','drž zápěstí neutrálně'],recommended:'3×12-20'},
+        {name:'Cable lateral with leaning',equipment:'kladka',desc:'Varianta pro delší napětí boční delty.',steps:['Postav se bokem ke kladce','Zvedej ruku do strany s mírným předklonem','Kontrolovaný návrat'],cues:['udržuj napětí','pomalý pohyb'],recommended:'3×10-15'},
+        {name:'Dumbbell shrug',equipment:'jednoručky',desc:'Primárně pro trapézy.',steps:['Stůj, drž jednoručky podél těla','Zvedej ramena k uchům','Pomalý návrat'],cues:['neotáčej rameny','drž krk uvolněný'],recommended:'3×8-15'},
+        {name:'Cable upright row',equipment:'kladka',desc:'Kontrolovaný tah pro trapézy a přední delty.',steps:['Stan u kladky, tah k bradě','Lokty vzhůru','Kontrolovaný návrat'],cues:['nevytrhávej zápěstí','nepřetěžuj'],recommended:'3×8-12'},
+        {name:'Single-arm dumbbell press',equipment:'jednoručka',desc:'Stabilizační varianta pro ramena.',steps:['Sedni/stoň, press jednou rukou','Udrž trup pevný','Spusť pomalu'],cues:['nekroutit trupem','zapoj jádro'],recommended:'3×6-10/strana'},
+        {name:'Reverse pec deck',equipment:'pec deck',desc:'Izolace zadních delt.',steps:['Nastav zařízení','Roztahni paže do stran','Kontrolovaný návrat'],cues:['stahuj lopatky','nepoužívej setrvačnost'],recommended:'3×10-15'},
+        {name:'Kettlebell overhead press',equipment:'kettlebell',desc:'Funkční tlak s asymetrií.',steps:['Drž kettlebell v rack pozici','Tlač nad hlavu','Spusť kontrolovaně'],cues:['stabilizuj lopatky','nepřežeň rozsah pohybu'],recommended:'3×6-10/strana'},
+        {name:'Y-raise',equipment:'žádné',desc:'Prostředí pro stabilitu lopatek a zadních delt.',steps:['Leh s břichem na lavici','Zvedej paže do Y tvaru','Kontrolovaný návrat'],cues:['drží páteř neutrální','nepřetěžuj krk'],recommended:'3×10-15'}
+      ],
+      arms: [
+        {name:'Barbell curl',equipment:'velká činka',desc:'Základní silový cvik na biceps.',steps:['Stůj vzpřímeně, osa v rukou','Lokty u těla, zvedej osu k ramenům','Spusť pomalu'],cues:['nehýbej trupem','kontrolovaný výjezd'],recommended:'3×6-12'},
+        {name:'Dumbbell hammer curl',equipment:'jednoručky',desc:'Cílí na brachialis a předloktí.',steps:['Stůj, palce směřují vpřed','Zvedej oběma rukama současně nebo střídavě','Spusť pod kontrolou'],cues:['nehoupat tělem','drž zápěstí neutrální'],recommended:'3×8-12'},
+        {name:'Preacher curl',equipment:'preacher lavice',desc:'Izolace bicepsu bez zapojení zad.',steps:['Opři paže na lavici','Zvedej činku/předpažku','Kontrolovaný návrat'],cues:['drž loket pevně','nepoužívej setrvačnost'],recommended:'3×8-12'},
+        {name:'Concentration curl',equipment:'jednoručka',desc:'Izolace vrcholku bicepsu.',steps:['Seď, loket opřený o stehno','Zvedej jednoručku k rameni','Spusť pomalu'],cues:['pomalu a kontrolovaně','cítit kontrakci'],recommended:'3×8-12/strana'},
+        {name:'Close-grip bench press',equipment:'velká činka',desc:'Zaměřeno více na triceps než prsa.',steps:['Úchop užší než šířka ramen','Sniž činku k hrudi','Vytlač zpět'],cues:['drž lokty blízko těla','neblokovat lokty'],recommended:'3×6-10'},
+        {name:'Triceps pushdown',equipment:'kladka',desc:'Izolace tricepsu s pevnou dráhou.',steps:['Stůj u kladky, lokty u těla','Stlač madlo dolů do propnutí','Kontrolovaný návrat'],cues:['lokty pevné u těla','nezapojuj rameny'],recommended:'3×10-15'},
+        {name:'Overhead triceps extension',equipment:'jednoručka nebo lano',desc:'Protažení a zatížení dlouhé hlavy tricepsu.',steps:['Drž váhu nad hlavou oběma rukama','Spouštěj za hlavu v loktech','Vytlač zpět'],cues:['drž lokty blízko hlavy','neprohýbej spodní část zad'],recommended:'3×8-12'},
+        {name:'Skull crushers (lying triceps extension)',equipment:'EZ nebo činka',desc:'Silový cvik na triceps vleže.',steps:['Leh na lavici, osa nad očima','Spouštěj k čelu/čelu s kontrolou','Vytlač zpět'],cues:['nepoužívej příliš těžké váhy','lokty ve stejné pozici'],recommended:'3×6-10'},
+        {name:'Cable rope hammer curl',equipment:'kladka s lanem',desc:'Variant pro brachialis a stabilitu zápěstí.',steps:['Stůj u kladky, úchop lana','Curl směrem k rameni','Pomalu vrať'],cues:['drž lokty u těla','kontrola v dolní fázi'],recommended:'3×10-15'},
+        {name:'Reverse curl',equipment:'EZ činka',desc:'Cílí na předloktí a brachioradialis.',steps:['Stůj s nadhmatem','Zvedej činku k ramenům','Kontrolovaný návrat'],cues:['drž zápěstí pevné','neodrážej se trupem'],recommended:'3×8-12'},
+        {name:'Dip na bradlech (tricepsová varianta)',equipment:'dip stojan',desc:'Silový cvik pro triceps.',steps:['Tělo vzpřímené, ruce blízko','Sniž se a vytlač zpět','Plné propnutí loktů'],cues:['nehrbit se','drž lokty u těla'],recommended:'3×6-12'},
+        {name:'Incline dumbbell curl',equipment:'nakloněná lavice, jednoručky',desc:'Zvětšuje rozsah pohybu bicepsu.',steps:['Leh na nakloněné lavici','Curl dolů a nahoru','Kontrolovaný návrat'],cues:['neotáčej loktem','pomalu'],recommended:'3×8-12'},
+        {name:'Cable triceps kickback',equipment:'kladka',desc:'Izolace dlouhé hlavy tricepsu.',steps:['Opř se o lavici, paže vedená','Vystrč paži dozadu až do propnutí','Pomalý návrat'],cues:['drž loket vysoko','nešvihat váhou'],recommended:'3×10-15'},
+        {name:'EZ bar drag curl',equipment:'EZ činka',desc:'Variant pro práci s velkým napětím na biceps.',steps:['Stůj, přitahuj osu těsně u těla','Curl nahoru, drž osu blízko trupu','Kontrolovaný návrat'],cues:['neodrážej se zády','udržujte napětí'],recommended:'3×6-10'},
+        {name:'Wrist curl',equipment:'jednoručky nebo činka',desc:'Posílení předloktí.',steps:['Sedni, opři předloktí o kolena dlaněmi nahoru','Prováděj flexi zápěstí','Spusť pomalu'],cues:['nepoužívej příliš těžké váhy','koncentrace'],recommended:'3×12-20'}
+      ],
+      legs: [
+        {name:'Back squat (dřep s činkou)',equipment:'velká činka, stojan',desc:'Základní silový cvik pro kvadricepsy, hýždě a jádro.',steps:['Postav se pod osu, chodidla na šířku ramen','Klesej do dřepu s neutrální páteří','Vytlač do výchozí pozice'],cues:['drž kolena v ose prstů','nehrbit se'],recommended:'4×4-8'},
+        {name:'Front squat',equipment:'velká činka',desc:'Větší zapojení kvadricepsů a trupu.',steps:['Drž činku na předních deltách','Klesej do dřepu s rovnou hrudí','Vytlač nahoru'],cues:['drž lokty vysoko','nepoužívej příliš těžké váhy bez techniky'],recommended:'3×4-8'},
+        {name:'Romanian deadlift',equipment:'velká činka',desc:'Zaměřeno na hamstringy a hýždě.',steps:['Stůj, mírný pokrč v kolenou','Předkláněj trup s rovnými zády','Cítíš napětí v zadní straně'],cues:['nezaokrouhluj záda','tlač pětami'],recommended:'3×6-10'},
+        {name:'Leg press',equipment:'leg press stroj',desc:'Izolace kvadricepsů s velkou kontrolou váhy.',steps:['Nastav nohy na platformu','Sniž do úhlu 90° v koleně','Vytlač zpět'],cues:['nepropichuj kolena přes špičky','kontroluj rozsah'],recommended:'3×8-15'},
+        {name:'Walking lunges',equipment:'žádné nebo jednoručky',desc:'Dynamický cvik pro kvadricepsy a hýždě.',steps:['Krok vpřed, klesej kolenem do 90°','Plynule vystup a pokračuj další nohou','Udrž rovnováhu'],cues:['drž trup vzpřímený','neoklepávej kolena'],recommended:'3×10-12/strana'},
+        {name:'Bulgarian split squat',equipment:'lavice, jednoručky',desc:'Unilaterální práce pro sílu nohy a stabilitu.',steps:['Zadní noha na lavici','Klesej s přední nohou do 90°','Vytlač nahoru'],cues:['tlač přes patu','nepřetáčej koleno'],recommended:'3×6-10/strana'},
+        {name:'Leg curl (ležící)',equipment:'stroj',desc:'Izolace hamstringů.',steps:['Leh na stroji, pata pod válcem','Zatáhni paty k hýždím','Pomalý návrat'],cues:['neodrážej se trupem','kontroluj tempo'],recommended:'3×8-15'},
+        {name:'Leg extension',equipment:'stroj',desc:'Izolace kvadricepsů.',steps:['Sedni, nohy pod válcem','Vytahuj do plného natažení','Spusť kontrolovaně'],cues:['nezakláněj trup','kontroluj váhu'],recommended:'3×8-15'},
+        {name:'Calf raise (standing)',equipment:'stojan na lýtka',desc:'Budování lýtek.',steps:['Stůj na hraně plošiny','Zvedej paty k sobě','Spusť pomalu'],cues:['plné rozsahy pohybu','nehoupat tělem'],recommended:'3×10-20'},
+        {name:'Hip thrust',equipment:'lavice, osa',desc:'Výborný cvik pro hýždě.',steps:['Opři horní část zad na lavici','S osu přes kyčle, zvedej do extenze','Spusť pod kontrolou'],cues:['stiskni hýždě v topu','neprohýbej bedra'],recommended:'3×6-12'},
+        {name:'Good mornings',equipment:'velká činka',desc:'Posílení zadní části stehen a spodní části zad.',steps:['Os kolem zadních delt','Předklon s rovnými zády','Vrať do stoje'],cues:['nezaokrouhluj záda','kontroluj rozsah'],recommended:'3×6-10'},
+        {name:'Step-ups',equipment:'bedna nebo lavička, jednoručky',desc:'Funkční unilaterální cvik.',steps:['Stoupni nohou na box','Dojdi do plného steheního natažení','Spusť kontrolovaně'],cues:['tlač přes patu','neodhazuj se druhou nohou'],recommended:'3×8-12/strana'},
+        {name:'Sumo deadlift',equipment:'velká činka',desc:'Variant mrtvého tahu s důrazem na vnitřní stehno a hýždě.',steps:['Široký postoj, chodidla ven','Grip mezi nohama','Zvedni osu'],cues:['udržuj kolena ven','tlač přes paty'],recommended:'3×4-8'},
+        {name:'Standing hamstring curl (stroj)',equipment:'stroj',desc:'Izolace hamstringu v stoji.',steps:['Nastav stroj','Kývej patou k hýždím','Spusť'],cues:['kontroluj tempo','nehoupat trupem'],recommended:'3×10-15'},
+        {name:'Box jump',equipment:'box',desc:'Explozivní cvik pro výkon nohou.',steps:['Stůj před boxem','Explozivní odraz na box','Slez dolů kontrolovaně'],cues:['používej kolena v ose','přistání jemné'],recommended:'3×5-8'}
+      ],
+      abs: [
+        {name:'Plank',equipment:'žádné',desc:'Základní izometrické posílení středu těla.',steps:['Opř se na předloktí a špičky','Drž tělo v jedné linii','Dýchej klidně'],cues:['nepropadat boky','zapojit břišní svaly'],recommended:'3×30-90s'},
+        {name:'Hanging leg raise',equipment:'hrazda',desc:'Silný cvik na spodní břišní svaly.',steps:['Vis na hrazdě','Zvedej nohy do 90°','Spusť kontrolovaně'],cues:['nehoupat trupem','pomalé pohyby'],recommended:'3×8-15'},
+        {name:'Russian twist',equipment:'kotouč nebo medicinbal',desc:'Rotace trupu pro šikmé břišní svaly.',steps:['Sed, nohy mírně zvednuté','Otáčej trup s kotoučem ze strany na stranu','Kontroluj tempo'],cues:['drž pánev stabilní','neházej rameny'],recommended:'3×16-30 (celkem)'},
+        {name:'Ab wheel rollout',equipment:'ab wheel',desc:'Silný cvik pro celou přední část trupu.',steps:['Kleč, uchop kolečko','Valuj vpřed co nejdál bez prohýbání','Vrať zpět'],cues:['neprohýbej spodní záda','pomalé a kontrolované'],recommended:'3×6-12'},
+        {name:'Decline sit-up',equipment:'decline lavice',desc:'Klasické posilování horní části břicha.',steps:['Leh na decline lavici','Zvedej trup směrem k nohám','Spusť pomalu'],cues:['nechej hrudník vést pohyb','ne tahat krkem'],recommended:'3×10-20'},
+        {name:'Side plank',equipment:'žádné',desc:'Izometrie pro šikmé svaly a stabilitu.',steps:['Opři se na bok na předloktí','Drž tělo v linii','Vydrž požadovanou dobu'],cues:['nepropadat boky','zapojit hýždě'],recommended:'3×30-60s/strana'},
+        {name:'Cable crunch',equipment:'kladka',desc:'Zatížení břišních svalů na stroji.',steps:['Kleč u kladky, ruce za hlavou','Prováděj flexibilní ohyb trupu','Kontrolovaný návrat'],cues:['nepoužívej příliš velkou váhu','kontroluj dýchání'],recommended:'3×10-15'},
+        {name:'Mountain climbers',equipment:'žádné',desc:'Dynamický cvik pro břišní svaly a kondici.',steps:['V plank pozici','Střídej přitažení kolene k hrudi','udržuj tempo'],cues:['nepropadat boky','rychlé ale kontrolované'],recommended:'3×30-60s'},
+        {name:'Toe touch',equipment:'žádné',desc:'Cvik pro horní břicho.',steps:['Leh na zádech, nohy rovně vzhůru','Snaž se dotknout prstů','Spusť'],cues:['zapojit břišní svaly','nehoupat nohy'],recommended:'3×12-20'},
+        {name:'Reverse crunch',equipment:'žádné',desc:'Zaměření na spodní část břicha.',steps:['Leh na zádech','Zvedej pánev směrem k hrudi','Spusť kontrolovaně'],cues:['nehýbat pažemi','pomalé fáze'],recommended:'3×10-15'},
+        {name:'V-up',equipment:'žádné',desc:'Kombinovaný cvik horní a spodní části břicha.',steps:['Leh, zvedej trup i nohy do V','Dotkni se špiček rukama','Spusť kontrolovaně'],cues:['nehrbit se','drží dýchání pravidelné'],recommended:'3×8-15'},
+        {name:'Pallof press',equipment:'kladka nebo guma',desc:'Anti-rotational stabilita trupu.',steps:['Stůj bokem ke kladce','Vytlač madlo před sebe a drž','Udrž stabilitu bez rotace'],cues:['neotáčet trupem','zapojit břišní svaly'],recommended:'3×8-12/strana'},
+        {name:'Cable woodchopper',equipment:'kladka',desc:'Dynamický rotační cvik pro šikmé břišní svaly.',steps:['Stůj bokem ke kladce','Tahaj madlo šikmo přes tělo','Kontrolovaný návrat'],cues:['pohybu iniciuj trupu','nepoužívej setrvačnost'],recommended:'3×10-15/strana'},
+        {name:'Dead bug',equipment:'žádné',desc:'Kontrolované posílení nuceného stabilního jádra.',steps:['Leh na zádech, ruce a nohy nad sebou','Střídavě spouštěj pravou ruku a levou nohu','Udrž nízký tlak v pánevní oblasti'],cues:['neprohýbej spodní záda','pomalu'],recommended:'3×8-12/strana'},
+        {name:"Farmer's carry",equipment:'jednoručky nebo kettlebell',desc:'Stabilizační a funkční core zátěž.',steps:['Vezmi těžké činky do rukou','Chůze po 20–40 m udržením těla','Vrať, odpočinek'],cues:['drž trup vzpřímený','dýchej pravidelně'],recommended:'3×20-40m'}
+      ]
+    };
+
+    // -- Helpers for localStorage --
+    function loadUsers(){try{return JSON.parse(localStorage.getItem('gr_users'))||{}}catch{return{}}}
+    function saveUsers(u){localStorage.setItem('gr_users',JSON.stringify(u))}
+
+    // app state
+    let currentUser = null;
+
+    // DOM refs
+    const registerBtn = document.getElementById('registerBtn');
+    const showLogin = document.getElementById('showLogin');
+    const showReg = document.getElementById('showReg');
+    const loginBtn = document.getElementById('loginBtn');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const authSection = document.getElementById('auth');
+    const appArea = document.getElementById('appArea');
+    const currentUserEl = document.getElementById('currentUser');
+    const mainNav = document.getElementById('mainNav');
+    const partsList = document.getElementById('partsList');
+    const genBtn = document.getElementById('genBtn');
+    const planOutput = document.getElementById('planOutput');
+    const resultArea = document.getElementById('resultArea');
+    const resultTitle = document.getElementById('resultTitle');
+    const myPlansEl = document.getElementById('myPlans');
+    const savePlanBtn = document.getElementById('savePlanBtn');
+    const prList = document.getElementById('prList');
+    const profileInfo = document.getElementById('profileInfo');
+
+    // Init UI navigation links
+    document.querySelectorAll('#mainNav a').forEach(a=>a.addEventListener('click',e=>{
+      e.preventDefault(); showView(a.dataset.view)
+    }))
+
+    showLogin.addEventListener('click',()=>{document.getElementById('registerBox').style.display='none';document.getElementById('loginBox').style.display='block'})
+    showReg.addEventListener('click',()=>{document.getElementById('registerBox').style.display='block';document.getElementById('loginBox').style.display='none'})
+
+    registerBtn.addEventListener('click',()=>{
+      const user=document.getElementById('regUser').value.trim();
+      const pass=document.getElementById('regPass').value;
+      const preset=document.getElementById('regPreset').value.trim();
+      if(!user||!pass){alert('Vyplň uživatelské jméno a heslo');return}
+      const users=loadUsers();
+      if(users[user]){alert('Uživatel již existuje') ;return}
+      users[user]={pass,profile:{presets:parsePreset(preset),prs:{},custom:[],plans:[]}};
+      saveUsers(users);
+      alert('Registrováno! Přihlas se.');
+      document.getElementById('registerBox').style.display='none';document.getElementById('loginBox').style.display='block';
+    })
+
+    loginBtn.addEventListener('click',()=>{
+      const user=document.getElementById('logUser').value.trim();
+      const pass=document.getElementById('logPass').value;
+      const users=loadUsers();
+      if(!users[user]||users[user].pass!==pass){alert('Špatné údaje');return}
+      currentUser=user; localStorage.setItem('gr_current',user); updateUIForUser();
+    })
+
+    logoutBtn.addEventListener('click',()=>{currentUser=null;localStorage.removeItem('gr_current');updateUIForUser()})
+
+    function parsePreset(text){const out={}; if(!text) return out; text.split(',').forEach(p=>{const [k,v]=p.split(':').map(s=>s&&s.trim()); if(k&&v) out[k]=Number(v)}); return out}
+
+    // init parts list
+    const PARTS=[{key:'legs',label:'Nohy'},{key:'chest',label:'Hrudník'},{key:'back',label:'Záda'},{key:'shoulders',label:'Ramená'},{key:'arms',label:'Paže'},{key:'abs',label:'Břicho'}];
+    PARTS.forEach(p=>{
+      const el=document.createElement('label'); el.className='part'; el.innerHTML=`<input type="checkbox" value="${p.key}" /> ${p.label}`;
+      partsList.appendChild(el);
+    })
+
+    function updateUIForUser(){
+      const curr = localStorage.getItem('gr_current');
+      if(curr){currentUser=curr; const users=loadUsers(); const prof=users[curr].profile; currentUserEl.textContent=curr; document.getElementById('auth').style.display='none'; document.getElementById('appArea').style.display='block'; mainNav.style.display='inline'; logoutBtn.style.display='inline-block'; document.getElementById('currentUser').style.color='';
+        profileInfo.innerHTML = `Presety: ${JSON.stringify(prof.presets||{})}`;
+        renderPrList(); renderMyPlans();
+      } else {
+        currentUser=null; currentUserEl.textContent='Not signed in'; document.getElementById('auth').style.display='block'; document.getElementById('appArea').style.display='none'; mainNav.style.display='none'; logoutBtn.style.display='none';
+      }
+    }
+    updateUIForUser();
+
+    // Generate plan
+    genBtn.addEventListener('click',()=>{
+      const checked = Array.from(partsList.querySelectorAll('input:checked')).map(i=>i.value);
+      if(checked.length===0){alert('Vyber aspoň jednu partii');return}
+      const inclWarm = document.getElementById('inclWarm').checked;
+      const inclStretch = document.getElementById('inclStretch').checked;
+      const out = [];
+      if(inclWarm) out.push({type:'warmup',items:EXDB.warmup});
+      checked.forEach(part=>{
+        // choose up to 10 exercises for the chosen parts depending on count
+        const pool = EXDB[part].concat(getUserCustom(part));
+        const choose = shuffle(pool).slice(0,10);
+        out.push({type:part,label:part,items:choose});
+      });
+      if(inclStretch) out.push({type:'stretch',items:EXDB.stretch});
+      renderPlan(out);
+      resultArea.style.display='block';
+    })
+
+    function renderPlan(sections){
+      planOutput.innerHTML='';
+      sections.forEach(sec=>{
+        const h = document.createElement('h4'); h.textContent = sec.type==='warmup'? 'Rozcvička' : sec.type==='stretch'? 'Protažení' : sec.type.charAt(0).toUpperCase()+sec.type.slice(1);
+        planOutput.appendChild(h);
+        sec.items.forEach(ex=>{
+          const exEl = document.createElement('div'); exEl.className='exercise';
+          exEl.innerHTML = `<strong>${escapeHtml(ex.name)}</strong> <div class="small muted">${escapeHtml(ex.equipment||'bez nářadí')} — doporučeno: ${escapeHtml(ex.recommended||'3x8-12')}</div>
+            <p style="margin:6px 0">${escapeHtml(ex.desc||'')}</p>
+            <details><summary class="small">Jak provádět (kroky)</summary><ol>${(ex.steps||[]).map(s=>`<li>${escapeHtml(s)}</li>`).join('')}</ol></details>
+            <div class="small" style="margin-top:6px"><strong>Tipy:</strong> ${(ex.cues||[]).map(c=>escapeHtml(c)).join(' • ')}</div>`;
+          planOutput.appendChild(exEl);
+        })
+      })
+    }
+
+    // Save plan to user's profile
+    savePlanBtn.addEventListener('click',()=>{
+      if(!currentUser){alert('Přihlaš se');return}
+      const title=document.getElementById('planName').value||'Můj plán';
+      const html = planOutput.innerHTML;
+      const users=loadUsers(); users[currentUser].profile.plans.push({title,html,created:Date.now()}); saveUsers(users); renderMyPlans(); alert('Plán uložen');
+    })
+
+    function renderMyPlans(){
+      myPlansEl.innerHTML=''; if(!currentUser) return; const users=loadUsers(); const p = users[currentUser].profile.plans||[];
+      p.slice().reverse().forEach((pl,i)=>{const li=document.createElement('li'); li.innerHTML=`<div style='display:flex;justify-content:space-between;align-items:center'><div><strong>${escapeHtml(pl.title)}</strong><div class='small muted'>uloženo: ${new Date(pl.created).toLocaleString()}</div></div><div><button class='chip' data-idx='${i}'>Zobrazit</button></div></div>`; myPlansEl.appendChild(li)});
+      myPlansEl.querySelectorAll('button').forEach(b=>b.addEventListener('click',e=>{
+        const idx = Number(e.target.dataset.idx); const users=loadUsers(); const pl = users[currentUser].profile.plans.slice().reverse()[idx]; resultTitle.textContent = pl.title; planOutput.innerHTML = pl.html; resultArea.style.display='block';
+      }))
+    }
+
+    // Custom exercises
+    document.getElementById('addCustomBtn').addEventListener('click',()=>{
+      if(!currentUser){alert('Přihlaš se');return}
+      const name=document.getElementById('customName').value.trim(); const part=document.getElementById('customPart').value; const desc=document.getElementById('customDesc').value.trim();
+      if(!name){alert('Zadej název');return}
+      const users=loadUsers(); const u=users[currentUser]; u.profile.custom.push({name,part,desc,steps:['Udělej takto...'],cues:['Kontroluj techniku'],recommended:'3×6-12'}); saveUsers(users); alert('Cvik přidán'); document.getElementById('customName').value=''; document.getElementById('customDesc').value='';
+    })
+
+    function getUserCustom(part){const users=loadUsers(); if(!currentUser) return []; return (users[currentUser].profile.custom||[]).filter(c=>c.part===part).map(c=>({name:c.name,equipment:'uživatelský',desc:c.desc,steps:c.steps,cues:c.cues,recommended:c.recommended})); }
+
+    // PR handling
+    document.getElementById('addPrBtn').addEventListener('click',()=>{
+      if(!currentUser){alert('Přihlaš se');return}
+      const name=document.getElementById('prName').value.trim(); const val=Number(document.getElementById('prValue').value);
+      if(!name||!val){alert('Vyplň jméno PR a hodnotu');return}
+      const users=loadUsers(); users[currentUser].profile.prs[name]=val; saveUsers(users); renderPrList(); document.getElementById('prName').value=''; document.getElementById('prValue').value='';
+    })
+
+    function renderPrList(){prList.innerHTML=''; if(!currentUser) return; const users=loadUsers(); const prs=users[currentUser].profile.prs||{}; Object.keys(prs).forEach(k=>{const li=document.createElement('li'); li.innerHTML=`<div style='display:flex;justify-content:space-between'><div>${escapeHtml(k)}</div><div class='small'>${prs[k]} kg</div></div>`; prList.appendChild(li)})}
+
+    // Library view
+    function showView(name){document.getElementById('generator').style.display='none';document.getElementById('library').style.display='none';document.getElementById('resultArea').style.display = name==='generator' ? (resultArea.style.display || 'block') : 'none';
+      if(name==='generator'){document.getElementById('generator').style.display='block';}
+      if(name==='library'){document.getElementById('library').style.display='block'; renderLibrary();}
+      if(name==='myplans'){document.getElementById('generator').style.display='block';}
+    }
+
+    function renderLibrary(){const cont=document.getElementById('libraryContent'); cont.innerHTML=''; Object.keys(EXDB).forEach(part=>{const sec=document.createElement('div'); sec.innerHTML=`<h4>${part.toUpperCase()}</h4>`; EXDB[part].slice(0,50).forEach(ex=>{const d=document.createElement('div'); d.className='exercise'; d.innerHTML=`<strong>${escapeHtml(ex.name)}</strong><div class='small muted'>${escapeHtml(ex.equipment||'')}</div><p>${escapeHtml(ex.desc||'')}</p><details><summary class='small'>Technika</summary><ol>${(ex.steps||[]).map(s=>`<li>${escapeHtml(s)}</li>`).join('')}</ol><div class='small'><strong>Tipy:</strong> ${(ex.cues||[]).join(' • ')}</div></details>`; sec.appendChild(d)}); cont.appendChild(sec)} ) }
+
+    // Utilities
+    function shuffle(a){const ar=a.slice();for(let i=ar.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ar[i],ar[j]]=[ar[j],ar[i]]}return ar}
+    function escapeHtml(s){if(!s && s!==0) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+
+    // On load restore current user
+    (function(){const cu=localStorage.getItem('gr_current'); if(cu){currentUser=cu; updateUIForUser()} else {updateUIForUser()}})();
+
+  </script>
+</body>
+</html>
